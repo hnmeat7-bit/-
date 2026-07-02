@@ -2,15 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>Mini Auto Battler</title>
+<title>Auto Battler START</title>
 
 <style>
 body{
 margin:0;
+overflow:hidden;
 background:#0b0b12;
 font-family:Arial;
 color:white;
-overflow:hidden;
 }
 
 canvas{
@@ -34,8 +34,6 @@ border:1px solid #444;
 cursor:pointer;
 }
 
-button:hover{background:#333;}
-
 #info{
 position:fixed;
 bottom:10px;
@@ -48,138 +46,151 @@ font-size:14px;
 <body>
 
 <div id="ui">
-<button onclick="startBattle()">START ROUND</button>
+<button onclick="startGame()">START</button>
 <button onclick="nextRound()">NEXT ROUND</button>
 </div>
 
 <canvas id="c"></canvas>
 
 <div id="info">
-라운드: <span id="round">1</span> |
-골드: <span id="gold">10</span>
+Round: <span id="round">1</span> |
+Gold: <span id="gold">10</span> |
+State: <span id="state">ready</span>
 </div>
 
 <script>
+
+/* ======================
+   CANVAS SETUP
+====================== */
+
 const c=document.getElementById("c");
 const ctx=c.getContext("2d");
 c.width=innerWidth;
 c.height=innerHeight;
 
-let state="prepare";
+/* ======================
+   GAME STATE
+====================== */
+
+let state="ready";
 let round=1;
 let gold=10;
+
+/* ======================
+   ENTITIES
+====================== */
 
 let units=[];
 let enemies=[];
 
-const gridSize=80;
-
-function Unit(x,y,team){
+/* UNIT */
+function Unit(x,y){
 this.x=x;
 this.y=y;
-this.team=team;
-this.hp=60;
-this.atk=5;
+this.hp=50;
+this.atk=4;
 this.range=60;
-this.target=null;
 }
 
+/* ENEMY */
 function Enemy(x,y){
 this.x=x;
 this.y=y;
-this.hp=40;
+this.hp=30;
 this.alive=true;
 }
 
-Enemy.prototype.update=function(){
-if(!this.alive)return;
+/* ======================
+   SYSTEMS
+====================== */
 
-let dx=0,dy=0;
-let target=null;
-let min=9999;
+function unitAI(u){
 
-units.forEach(u=>{
-let d=Math.hypot(u.x-this.x,u.y-this.y);
-if(d<min){
-min=d;
-target=u;
-}
-});
-
-if(target){
-let dx=target.x-this.x;
-let dy=target.y-this.y;
-let d=Math.hypot(dx,dy);
-
-if(d>20){
-this.x+=dx/d*1.2;
-this.y+=dy/d*1.2;
-}
-}
-};
-
-Enemy.prototype.draw=function(){
-if(!this.alive)return;
-ctx.fillStyle="red";
-ctx.fillRect(this.x,this.y,20,20);
-};
-
-Unit.prototype.update=function(){
 if(state!=="battle")return;
 
 let target=null;
 let min=9999;
 
-enemies.forEach(e=>{
-if(!e.alive)return;
-let d=Math.hypot(e.x-this.x,e.y-this.y);
+for(let e of enemies){
+if(!e.alive)continue;
+
+let d=Math.hypot(e.x-u.x,e.y-u.y);
 if(d<min){
 min=d;
 target=e;
 }
-});
+}
 
-this.target=target;
+if(!target)return;
 
-if(target){
-let dx=target.x-this.x;
-let dy=target.y-this.y;
+let dx=target.x-u.x;
+let dy=target.y-u.y;
 let d=Math.hypot(dx,dy);
 
-if(d<this.range){
-target.hp-=this.atk;
+if(d<u.range){
+target.hp-=u.atk;
 }else{
-this.x+=dx/d*1.5;
-this.y+=dy/d*1.5;
+u.x+=dx/d*1.2;
+u.y+=dy/d*1.2;
 }
 }
-};
 
-Unit.prototype.draw=function(){
-ctx.fillStyle="cyan";
-ctx.fillRect(this.x,this.y,20,20);
+function enemyAI(e){
 
-ctx.fillStyle="white";
-ctx.fillText(Math.floor(this.hp),this.x,this.y);
-};
+if(!e.alive)return;
 
-// 배치 (클릭)
-c.addEventListener("click",e=>{
-if(state!=="prepare")return;
+let target=null;
+let min=9999;
 
-if(gold<3)return;
+for(let u of units){
+let d=Math.hypot(u.x-e.x,u.y-e.y);
+if(d<min){
+min=d;
+target=u;
+}
+}
 
-let gx=Math.floor(e.clientX/gridSize)*gridSize;
-let gy=Math.floor(e.clientY/gridSize)*gridSize;
+if(!target)return;
 
-units.push(new Unit(gx,gy,"ally"));
-gold-=3;
-});
+let dx=target.x-e.x;
+let dy=target.y-e.y;
+let d=Math.hypot(dx,dy);
 
-// 전투 시작
-function startBattle(){
-state="battle";
+if(d>20){
+e.x+=dx/d*1.0;
+e.y+=dy/d*1.0;
+}else{
+target.hp-=0.2;
+}
+}
 
+/* ======================
+   GAME FLOW
+====================== */
+
+function startGame(){
+units=[];
+enemies=[];
+round=1;
+gold=10;
+state="prepare";
+spawnEnemies();
+loop();
+}
+
+function nextRound(){
+round++;
+gold+=5;
+state="prepare";
+spawnEnemies();
+}
+
+/* ======================
+   SPAWN
+====================== */
+
+function spawnEnemies(){
 enemies=[];
 for(let i=0;i<round+2;i++){
 enemies.push(new Enemy(
@@ -189,55 +200,102 @@ Math.random()*c.height/2
 }
 }
 
-// 다음 라운드
-function nextRound(){
-round++;
-gold+=5;
-state="prepare";
-units.forEach(u=>u.hp=60);
-}
+/* ======================
+   INPUT (배치)
+====================== */
 
-function loop(){
+c.addEventListener("click",e=>{
+
+if(state!=="prepare")return;
+if(gold<3)return;
+
+units.push(new Unit(
+e.clientX,
+e.clientY
+));
+
+gold-=3;
+});
+
+/* ======================
+   DRAW
+====================== */
+
+function draw(){
 ctx.clearRect(0,0,c.width,c.height);
 
-// grid
 ctx.strokeStyle="#222";
-for(let x=0;x<c.width;x+=gridSize){
-for(let y=0;y<c.height;y+=gridSize){
-ctx.strokeRect(x,y,gridSize,gridSize);
+for(let x=0;x<c.width;x+=80){
+for(let y=0;y<c.height;y+=80){
+ctx.strokeRect(x,y,80,80);
 }
 }
 
-// units
-units.forEach(u=>{
-u.update();
-u.draw();
-});
-
-// enemies
-enemies.forEach(e=>{
-e.update();
-e.draw();
-
-units.forEach(u=>{
-let d=Math.hypot(u.x-e.x,u.y-e.y);
-if(d<20){
-u.hp-=0.3;
-e.hp-=0.5;
+/* units */
+ctx.fillStyle="cyan";
+for(let u of units){
+ctx.fillRect(u.x,u.y,20,20);
 }
 
+/* enemies */
+ctx.fillStyle="red";
+for(let e of enemies){
+if(!e.alive)continue;
+ctx.fillRect(e.x,e.y,20,20);
+}
+}
+
+/* ======================
+   UPDATE
+====================== */
+
+function update(){
+
+if(state==="battle"){
+
+for(let u of units){
+unitAI(u);
+if(u.hp<=0)u.dead=true;
+}
+
+for(let e of enemies){
+enemyAI(e);
 if(e.hp<=0)e.alive=false;
-});
-});
+}
 
-// UI
+/* 전투 종료 체크 */
+let allDead=enemies.every(e=>!e.alive);
+
+if(allDead){
+state="prepare";
+gold+=5;
+}
+}
+}
+
+/* ======================
+   LOOP
+====================== */
+
+function loop(){
+
+draw();
+update();
+
+/* UI */
 document.getElementById("round").innerText=round;
 document.getElementById("gold").innerText=gold;
+document.getElementById("state").innerText=state;
 
 requestAnimationFrame(loop);
 }
 
+/* ======================
+   AUTO START LOOP SAFE
+====================== */
+
 loop();
+
 </script>
 
 </body>
