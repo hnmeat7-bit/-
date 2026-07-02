@@ -1,11 +1,244 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>무림대전</title>
+<title>Mini Auto Battler</title>
+
+<style>
+body{
+margin:0;
+background:#0b0b12;
+font-family:Arial;
+color:white;
+overflow:hidden;
+}
+
+canvas{
+background:#111;
+display:block;
+}
+
+#ui{
+position:fixed;
+top:10px;
+left:10px;
+z-index:10;
+}
+
+button{
+margin:5px;
+padding:8px;
+background:#222;
+color:white;
+border:1px solid #444;
+cursor:pointer;
+}
+
+button:hover{background:#333;}
+
+#info{
+position:fixed;
+bottom:10px;
+left:10px;
+font-size:14px;
+}
+</style>
 </head>
+
 <body>
-<h1>⚔ 무림대전 ⚔</h1>
-<p>게임이 정상적으로 실행됩니다.</p>
+
+<div id="ui">
+<button onclick="startBattle()">START ROUND</button>
+<button onclick="nextRound()">NEXT ROUND</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="info">
+라운드: <span id="round">1</span> |
+골드: <span id="gold">10</span>
+</div>
+
+<script>
+const c=document.getElementById("c");
+const ctx=c.getContext("2d");
+c.width=innerWidth;
+c.height=innerHeight;
+
+let state="prepare";
+let round=1;
+let gold=10;
+
+let units=[];
+let enemies=[];
+
+const gridSize=80;
+
+function Unit(x,y,team){
+this.x=x;
+this.y=y;
+this.team=team;
+this.hp=60;
+this.atk=5;
+this.range=60;
+this.target=null;
+}
+
+function Enemy(x,y){
+this.x=x;
+this.y=y;
+this.hp=40;
+this.alive=true;
+}
+
+Enemy.prototype.update=function(){
+if(!this.alive)return;
+
+let dx=0,dy=0;
+let target=null;
+let min=9999;
+
+units.forEach(u=>{
+let d=Math.hypot(u.x-this.x,u.y-this.y);
+if(d<min){
+min=d;
+target=u;
+}
+});
+
+if(target){
+let dx=target.x-this.x;
+let dy=target.y-this.y;
+let d=Math.hypot(dx,dy);
+
+if(d>20){
+this.x+=dx/d*1.2;
+this.y+=dy/d*1.2;
+}
+}
+};
+
+Enemy.prototype.draw=function(){
+if(!this.alive)return;
+ctx.fillStyle="red";
+ctx.fillRect(this.x,this.y,20,20);
+};
+
+Unit.prototype.update=function(){
+if(state!=="battle")return;
+
+let target=null;
+let min=9999;
+
+enemies.forEach(e=>{
+if(!e.alive)return;
+let d=Math.hypot(e.x-this.x,e.y-this.y);
+if(d<min){
+min=d;
+target=e;
+}
+});
+
+this.target=target;
+
+if(target){
+let dx=target.x-this.x;
+let dy=target.y-this.y;
+let d=Math.hypot(dx,dy);
+
+if(d<this.range){
+target.hp-=this.atk;
+}else{
+this.x+=dx/d*1.5;
+this.y+=dy/d*1.5;
+}
+}
+};
+
+Unit.prototype.draw=function(){
+ctx.fillStyle="cyan";
+ctx.fillRect(this.x,this.y,20,20);
+
+ctx.fillStyle="white";
+ctx.fillText(Math.floor(this.hp),this.x,this.y);
+};
+
+// 배치 (클릭)
+c.addEventListener("click",e=>{
+if(state!=="prepare")return;
+
+if(gold<3)return;
+
+let gx=Math.floor(e.clientX/gridSize)*gridSize;
+let gy=Math.floor(e.clientY/gridSize)*gridSize;
+
+units.push(new Unit(gx,gy,"ally"));
+gold-=3;
+});
+
+// 전투 시작
+function startBattle(){
+state="battle";
+
+enemies=[];
+for(let i=0;i<round+2;i++){
+enemies.push(new Enemy(
+Math.random()*c.width,
+Math.random()*c.height/2
+));
+}
+}
+
+// 다음 라운드
+function nextRound(){
+round++;
+gold+=5;
+state="prepare";
+units.forEach(u=>u.hp=60);
+}
+
+function loop(){
+ctx.clearRect(0,0,c.width,c.height);
+
+// grid
+ctx.strokeStyle="#222";
+for(let x=0;x<c.width;x+=gridSize){
+for(let y=0;y<c.height;y+=gridSize){
+ctx.strokeRect(x,y,gridSize,gridSize);
+}
+}
+
+// units
+units.forEach(u=>{
+u.update();
+u.draw();
+});
+
+// enemies
+enemies.forEach(e=>{
+e.update();
+e.draw();
+
+units.forEach(u=>{
+let d=Math.hypot(u.x-e.x,u.y-e.y);
+if(d<20){
+u.hp-=0.3;
+e.hp-=0.5;
+}
+
+if(e.hp<=0)e.alive=false;
+});
+});
+
+// UI
+document.getElementById("round").innerText=round;
+document.getElementById("gold").innerText=gold;
+
+requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
 </body>
 </html>
