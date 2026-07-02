@@ -2,13 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>Auto Battler START</title>
+<title>Auto Battler GitHub</title>
 
 <style>
 body{
 margin:0;
-overflow:hidden;
 background:#0b0b12;
+overflow:hidden;
 font-family:Arial;
 color:white;
 }
@@ -27,12 +27,14 @@ z-index:10;
 
 button{
 margin:5px;
-padding:8px;
+padding:8px 12px;
 background:#222;
 color:white;
 border:1px solid #444;
 cursor:pointer;
 }
+
+button:hover{background:#333;}
 
 #info{
 position:fixed;
@@ -60,138 +62,143 @@ State: <span id="state">ready</span>
 
 <script>
 
-/* ======================
-   CANVAS SETUP
-====================== */
+/* =========================
+   CANVAS SETUP (필수)
+========================= */
 
-const c=document.getElementById("c");
-const ctx=c.getContext("2d");
-c.width=innerWidth;
-c.height=innerHeight;
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
 
-/* ======================
+function resize(){
+c.width = window.innerWidth;
+c.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+/* =========================
    GAME STATE
-====================== */
+========================= */
 
-let state="ready";
-let round=1;
-let gold=10;
+let state = "ready";
+let round = 1;
+let gold = 10;
 
-/* ======================
+/* =========================
    ENTITIES
-====================== */
+========================= */
 
-let units=[];
-let enemies=[];
+let units = [];
+let enemies = [];
 
 /* UNIT */
 function Unit(x,y){
-this.x=x;
-this.y=y;
-this.hp=50;
-this.atk=4;
-this.range=60;
+this.x = x;
+this.y = y;
+this.hp = 60;
+this.atk = 4;
+this.range = 70;
 }
 
 /* ENEMY */
 function Enemy(x,y){
-this.x=x;
-this.y=y;
-this.hp=30;
-this.alive=true;
+this.x = x;
+this.y = y;
+this.hp = 40;
+this.alive = true;
 }
 
-/* ======================
-   SYSTEMS
-====================== */
+/* =========================
+   AI SYSTEM
+========================= */
 
 function unitAI(u){
+if(state !== "battle") return;
 
-if(state!=="battle")return;
-
-let target=null;
-let min=9999;
+let target = null;
+let min = 9999;
 
 for(let e of enemies){
-if(!e.alive)continue;
+if(!e.alive) continue;
 
-let d=Math.hypot(e.x-u.x,e.y-u.y);
-if(d<min){
-min=d;
-target=e;
+let d = Math.hypot(e.x-u.x, e.y-u.y);
+if(d < min){
+min = d;
+target = e;
 }
 }
 
-if(!target)return;
+if(!target) return;
 
-let dx=target.x-u.x;
-let dy=target.y-u.y;
-let d=Math.hypot(dx,dy);
+let dx = target.x - u.x;
+let dy = target.y - u.y;
+let d = Math.hypot(dx,dy);
 
-if(d<u.range){
-target.hp-=u.atk;
+if(d < u.range){
+target.hp -= u.atk;
 }else{
-u.x+=dx/d*1.2;
-u.y+=dy/d*1.2;
+u.x += dx/d * 1.2;
+u.y += dy/d * 1.2;
 }
 }
 
 function enemyAI(e){
+if(!e.alive) return;
 
-if(!e.alive)return;
-
-let target=null;
-let min=9999;
+let target = null;
+let min = 9999;
 
 for(let u of units){
-let d=Math.hypot(u.x-e.x,u.y-e.y);
-if(d<min){
-min=d;
-target=u;
+let d = Math.hypot(u.x-e.x, u.y-e.y);
+if(d < min){
+min = d;
+target = u;
 }
 }
 
-if(!target)return;
+if(!target) return;
 
-let dx=target.x-e.x;
-let dy=target.y-e.y;
-let d=Math.hypot(dx,dy);
+let dx = target.x - e.x;
+let dy = target.y - e.y;
+let d = Math.hypot(dx,dy);
 
-if(d>20){
-e.x+=dx/d*1.0;
-e.y+=dy/d*1.0;
+if(d > 20){
+e.x += dx/d * 1.0;
+e.y += dy/d * 1.0;
 }else{
-target.hp-=0.2;
+target.hp -= 0.3;
 }
 }
 
-/* ======================
+/* =========================
    GAME FLOW
-====================== */
+========================= */
 
 function startGame(){
-units=[];
-enemies=[];
-round=1;
-gold=10;
-state="prepare";
+units = [];
+enemies = [];
+round = 1;
+gold = 10;
+state = "prepare";
+
 spawnEnemies();
 loop();
 }
 
 function nextRound(){
 round++;
-gold+=5;
-state="prepare";
+gold += 5;
+state = "prepare";
 spawnEnemies();
 }
 
-/* ======================
+/* =========================
    SPAWN
-====================== */
+========================= */
 
 function spawnEnemies(){
-enemies=[];
+enemies = [];
+
 for(let i=0;i<round+2;i++){
 enemies.push(new Enemy(
 Math.random()*c.width,
@@ -200,99 +207,93 @@ Math.random()*c.height/2
 }
 }
 
-/* ======================
+/* =========================
    INPUT (배치)
-====================== */
+========================= */
 
-c.addEventListener("click",e=>{
+c.addEventListener("click", function(e){
 
-if(state!=="prepare")return;
-if(gold<3)return;
+if(state !== "prepare") return;
+if(gold < 3) return;
 
-units.push(new Unit(
-e.clientX,
-e.clientY
-));
-
-gold-=3;
+units.push(new Unit(e.clientX, e.clientY));
+gold -= 3;
 });
 
-/* ======================
+/* =========================
    DRAW
-====================== */
+========================= */
 
 function draw(){
+
 ctx.clearRect(0,0,c.width,c.height);
 
-ctx.strokeStyle="#222";
+// grid
+ctx.strokeStyle = "#222";
 for(let x=0;x<c.width;x+=80){
 for(let y=0;y<c.height;y+=80){
 ctx.strokeRect(x,y,80,80);
 }
 }
 
-/* units */
-ctx.fillStyle="cyan";
+// units
+ctx.fillStyle = "cyan";
 for(let u of units){
 ctx.fillRect(u.x,u.y,20,20);
 }
 
-/* enemies */
-ctx.fillStyle="red";
+// enemies
+ctx.fillStyle = "red";
 for(let e of enemies){
-if(!e.alive)continue;
+if(!e.alive) continue;
 ctx.fillRect(e.x,e.y,20,20);
 }
 }
 
-/* ======================
+/* =========================
    UPDATE
-====================== */
+========================= */
 
 function update(){
 
-if(state==="battle"){
+if(state === "battle"){
 
 for(let u of units){
 unitAI(u);
-if(u.hp<=0)u.dead=true;
+if(u.hp <= 0) u.dead = true;
 }
 
 for(let e of enemies){
 enemyAI(e);
-if(e.hp<=0)e.alive=false;
+if(e.hp <= 0) e.alive = false;
 }
 
-/* 전투 종료 체크 */
-let allDead=enemies.every(e=>!e.alive);
+// 승리 체크
+let allDead = enemies.every(e => !e.alive);
 
 if(allDead){
-state="prepare";
-gold+=5;
+state = "prepare";
+gold += 5;
 }
 }
 }
 
-/* ======================
-   LOOP
-====================== */
+/* =========================
+   LOOP (핵심)
+========================= */
 
 function loop(){
 
 draw();
 update();
 
-/* UI */
-document.getElementById("round").innerText=round;
-document.getElementById("gold").innerText=gold;
-document.getElementById("state").innerText=state;
+// UI
+document.getElementById("round").innerText = round;
+document.getElementById("gold").innerText = gold;
+document.getElementById("state").innerText = state;
 
 requestAnimationFrame(loop);
 }
-
-/* ======================
-   AUTO START LOOP SAFE
-====================== */
 
 loop();
 
